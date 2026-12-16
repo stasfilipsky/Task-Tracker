@@ -232,8 +232,8 @@
         showToast('Вкажи URL скрипта та токен у налаштуваннях');
         return;
       }
-      const icon = document.getElementById('sync-icon');
-      if (icon) icon.classList.add('animate-spin');
+      const startIcon = document.getElementById('sync-icon');
+      if (startIcon) startIcon.classList.add('animate-spin');
       try {
         const res = await apiCall('getAll');
         if (res && res.data && Array.isArray(res.data.tasks)) {
@@ -248,7 +248,8 @@
       } catch (err) {
         showToast('Помилка синхронізації: ' + err.message);
       } finally {
-        if (icon) icon.classList.remove('animate-spin');
+        const endIcon = document.getElementById('sync-icon');
+        if (endIcon) endIcon.classList.remove('animate-spin');
       }
     }
 
@@ -827,8 +828,8 @@
     });
 
     loadLocal();
-    if (state.config.apiUrl && state.config.token) syncFromServer();
     render();
+    if (state.config.apiUrl && state.config.token) syncFromServer();
   </script>
 </body>
 </html>
