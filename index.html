@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Робочий трекер задач — Bento Workspace</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%230ea5e9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M18 33l9 9 19-19' fill='none' stroke='%23ffffff' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 h-screen overflow-hidden flex flex-col transition-colors duration-200" id="app-body">
+
+  <!-- Full-Bleed Desktop Shell -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- 1. Left Navigation Sidebar -->
+    <aside class="w-64 shrink-0 border-r border-slate-200 bg-white flex flex-col justify-between p-4 hidden md:flex" id="sidebar">
+      <div class="space-y-6 overflow-y-auto pr-1">
+        <!-- Brand -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+              <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
+            </div>
+            <div>
+              <div class="text-sm font-bold tracking-tight">TaskTracker</div>
+              <div id="sync-badge" class="text-[11px] text-amber-600 font-medium flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Локальний режим
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Views -->
+        <div class="space-y-1">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2.5 mb-1.5">Огляд</div>
+          <div id="sidebar-views" class="space-y-0.5"></div>
+        </div>
+
+        <!-- Projects -->
+        <div class="space-y-1">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2.5 mb-1.5">Проєкти</div>
+          <div id="sidebar-projects" class="space-y-0.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Progress & Controls -->
+      <div class="pt-4 border-t border-slate-200 space-y-3" id="sidebar-footer">
+        <div class="rounded-xl p-3 bg-slate-50 border border-slate-200/80 space-y-2" id="sidebar-kpi-box">
+          <div class="flex items-center justify-between text-xs font-semibold">
+            <span>Загальний прогрес</span>
+            <span id="sb-pct" class="text-indigo-600 font-bold">0%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden" id="sb-bar-bg">
+            <div id="sb-bar" class="h-full bg-gradient-to-r from-indigo-600 to-sky-500 rounded-full transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-500" id="sb-sub-counts">
+            <span>0 / 0 підзадач</span>
+            <span>0 готово</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-1.5">
+          <button id="btn-sync" class="flex-1 px-2.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="sync-icon"></i> Оновити
+          </button>
+          <button id="btn-settings" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors" title="Налаштування API">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-theme" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors" title="Змінити тему">
+            <i data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 2. Middle Task List Column -->
+    <section class="w-full md:w-[360px] lg:w-[400px] shrink-0 border-r border-slate-200 bg-slate-50/50 flex flex-col overflow-hidden" id="middle-col">
+      <!-- Top Bar inside List -->
+      <div class="p-3.5 border-b border-slate-200 space-y-2.5 bg-white/70 backdrop-blur" id="middle-header">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold truncate" id="current-view-title">Активні задачі</h2>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-sync-mob" class="md:hidden p-1.5 rounded-lg border border-slate-200 text-xs"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i></button>
+            <button id="btn-settings-mob" class="md:hidden p-1.5 rounded-lg border border-slate-200 text-xs"><i data-lucide="settings" class="w-3.5 h-3.5"></i></button>
+            <button id="btn-new-task" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1 shadow-sm transition-colors">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Нова задача
+            </button>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="search-input" type="text" placeholder="Пошук задачі..." class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <select id="sort-select" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none">
+            <option value="default">За замовчуванням</option>
+            <option value="due">За дедлайном</option>
+            <option value="priority">За пріоритетом</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Scrollable List -->
+      <div id="task-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+    </section>
+
+    <!-- 3. Right Full-Width Bento Inspector -->
+    <main class="flex-1 overflow-y-auto p-5 lg:p-6 hidden md:block" id="right-panel"></main>
+  </div>
+
+  <!-- Mobile Detail Modal (for narrow windows) -->
+  <div id="mobile-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 md:hidden">
+    <div id="mobile-modal-card" class="bg-white rounded-2xl w-full max-h-[92vh] overflow-y-auto p-4 space-y-4 shadow-2xl border border-slate-200"></div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl border border-slate-200" id="settings-card">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">Налаштування синхронізації</h2>
+        <button id="close-settings" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">URL веб-додатку Google Apps Script</label>
+          <input id="cfg-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Секретний токен (SECRET_TOKEN)</label>
+          <input id="cfg-token" type="password" placeholder="••••••••" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <label class="flex items-center gap-2 pt-1 cursor-pointer">
+          <input id="cfg-autocomplete" type="checkbox" class="w-4 h-4 rounded accent-indigo-600" />
+          <span>Автоматично ставити статус «Готово» при 100% підзадач</span>
+        </label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="save-settings" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Зберегти та підключити</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg"></div>
+
+  <script>
+    const STORAGE_KEY = 'bento_task_tracker_v1';
+    const state = {
+      tasks: [],
+      selectedId: null,
+      filter: 'active',
+      projectFilter: 'all',
+      search: '',
+      sortBy: 'default',
+      dark: false,
+      confirmDeleteId: null,
+      config: { apiUrl: '', token: '', autoComplete: true }
+    };
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (Array.isArray(p.tasks)) state.tasks = p.tasks;
+          if (p.config) state.config = Object.assign(state.config, p.config);
+          if (typeof p.dark === 'boolean') state.dark = p.dark;
+          if (p.selectedId) state.selectedId = p.selectedId;
+        }
+      } catch (e) {}
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          tasks: state.tasks,
+          config: state.config,
+          dark: state.dark,
+          selectedId: state.selectedId
+        }));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function todayStr() { return new Date().toISOString().slice(0, 10); }
+    function isOverdue(t) { return t.due && t.due < todayStr() && t.status !== 'Готово' && t.status !== 'Архів'; }
+    function getProgress(t) {
+      if (!t.subtasks || !t.subtasks.length) return t.status === 'Готово' ? 100 : 0;
+      return Math.round((t.subtasks.filter(s => s.done).length / t.subtasks.length) * 100);
+    }
+
+    async function apiCall(action, payload = {}) {
+      if (!state.config.apiUrl || !state.config.token) return null;
+      const body = Object.assign({ action, token: state.config.token }, payload);
+      const res = await fetch(state.config.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Помилка API');
+      return json;
+    }
+
+    async function syncFromServer() {
+      if (!state.config.apiUrl || !state.config.token) {
+        showToast('Вкажи URL скрипта та токен у налаштуваннях');
+        return;
+      }
+      const icon = document.getElementById('sync-icon');
+      if (icon) icon.classList.add('animate-spin');
+      try {
+        const res = await apiCall('getAll');
+        if (res && res.data && Array.isArray(res.data.tasks)) {
+          state.tasks = res.data.tasks;
+          if (state.tasks.length && !state.tasks.some(t => t.id === state.selectedId)) {
+            state.selectedId = state.tasks[0].id;
+          }
+          saveLocal();
+          render();
+          showToast('Синхронізовано з Google Таблицею');
+        }
+      } catch (err) {
+        showToast('Помилка синхронізації: ' + err.message);
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+
+    function getFilteredTasks() {
+      const today = todayStr();
+      let list = state.tasks.filter(t => {
+        if (state.projectFilter !== 'all' && t.project !== state.projectFilter) return false;
+        if (state.search) {
+          const q = state.search.toLowerCase();
+          if (!(t.title || '').toLowerCase().includes(q) && !(t.description || '').toLowerCase().includes(q)) return false;
+        }
+        if (state.filter === 'active') return t.status !== 'Готово' && t.status !== 'Архів';
+        if (state.filter === 'today') return t.due === today && t.status !== 'Архів';
+        if (state.filter === 'overdue') return isOverdue(t);
+        if (state.filter === 'done') return t.status === 'Готово';
+        if (state.filter === 'archive') return t.status === 'Архів';
+        return true;
+      });
+
+      if (state.sortBy === 'due') {
+        list = list.slice().sort((a, b) => (a.due || '9999-99-99').localeCompare(b.due || '9999-99-99'));
+      } else if (state.sortBy === 'priority') {
+        const order = { 'Високий': 0, 'Середній': 1, 'Низький': 2 };
+        list = list.slice().sort((a, b) => (order[a.priority] ?? 9) - (order[b.priority] ?? 9));
+      }
+      return list;
+    }
+
+    function priorityDot(p) {
+      if (p === 'Високий') return 'bg-rose-500';
+      if (p === 'Середній') return 'bg-amber-500';
+      return 'bg-emerald-500';
+    }
+
+    function priorityBadge(p) {
+      if (p === 'Високий') return 'bg-rose-500/10 text-rose-500 border-rose-500/20';
+      if (p === 'Середній') return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
+      return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
+    }
+
+    function renderSidebar() {
+      const today = todayStr();
+      const counts = {
+        active: state.tasks.filter(t => t.status !== 'Готово' && t.status !== 'Архів').length,
+        today: state.tasks.filter(t => t.due === today && t.status !== 'Архів').length,
+        overdue: state.tasks.filter(t => isOverdue(t)).length,
+        all: state.tasks.length,
+        done: state.tasks.filter(t => t.status === 'Готово').length,
+        archive: state.tasks.filter(t => t.status === 'Архів').length
+      };
+
+      const views = [
+        { id: 'active', label: 'Активні', icon: 'layers', count: counts.active },
+        { id: 'today', label: 'На сьогодні', icon: 'sun', count: counts.today },
+        { id: 'overdue', label: 'Прострочені', icon: 'alert-circle', count: counts.overdue, danger: counts.overdue > 0 },
+        { id: 'all', label: 'Усі задачі', icon: 'inbox', count: counts.all },
+        { id: 'done', label: 'Виконано', icon: 'check-circle-2', count: counts.done },
+        { id: 'archive', label: 'Архів', icon: 'archive', count: counts.archive }
+      ];
+
+      const viewTitleObj = views.find(v => v.id === state.filter);
+      document.getElementById('current-view-title').textContent = state.projectFilter === 'all'
+        ? (viewTitleObj ? viewTitleObj.label : 'Задачі')
+        : `${state.projectFilter} • ${viewTitleObj ? viewTitleObj.label : ''}`;
+
+      document.getElementById('sidebar-views').innerHTML = views.map(v => {
+        const active = state.filter === v.id && state.projectFilter === 'all';
+        const cls = active
+          ? (state.dark ? 'bg-indigo-500/15 text-indigo-400 font-semibold' : 'bg-indigo-50 text-indigo-600 font-semibold')
+          : (state.dark ? 'text-slate-300 hover:bg-slate-800/70' : 'text-slate-600 hover:bg-slate-100/80');
+        return `
+          <button onclick="setView('${v.id}', 'all')" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors ${cls}">
+            <span class="flex items-center gap-2.5">
+              <i data-lucide="${v.icon}" class="w-4 h-4"></i> ${v.label}
+            </span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded-md ${v.danger ? 'bg-rose-500/15 text-rose-500 font-bold' : 'opacity-70'}">${v.count}</span>
+          </button>
+        `;
+      }).join('');
+
+      const projects = Array.from(new Set(state.tasks.map(t => t.project).filter(Boolean)));
+      document.getElementById('sidebar-projects').innerHTML = projects.map(p => {
+        const pCount = state.tasks.filter(t => t.project === p && t.status !== 'Архів').length;
+        const active = state.projectFilter === p;
+        const cls = active
+          ? (state.dark ? 'bg-indigo-500/15 text-indigo-400 font-semibold' : 'bg-indigo-50 text-indigo-600 font-semibold')
+          : (state.dark ? 'text-slate-300 hover:bg-slate-800/70' : 'text-slate-600 hover:bg-slate-100/80');
+        return `
+          <button onclick="setProjectFilter('${escapeHtml(p)}')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs transition-colors ${cls}">
+            <span class="flex items-center gap-2.5 truncate">
+              <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
+              <span class="truncate">${escapeHtml(p)}</span>
+            </span>
+            <span class="text-[11px] opacity-65">${pCount}</span>
+          </button>
+        `;
+      }).join('') || `<div class="text-xs text-slate-400 px-2.5">Проєктів поки немає</div>`;
+
+      // Global Progress
+      let totalSub = 0, doneSub = 0;
+      state.tasks.forEach(t => (t.subtasks || []).forEach(s => { totalSub++; if (s.done) doneSub++; }));
+      const pct = totalSub ? Math.round((doneSub / totalSub) * 100) : 0;
+      document.getElementById('sb-pct').textContent = `${pct}%`;
+      document.getElementById('sb-bar').style.width = `${pct}%`;
+      document.getElementById('sb-sub-counts').innerHTML = `<span>${doneSub} / ${totalSub} підзадач</span><span>${counts.done} готово</span>`;
+    }
+
+    function renderList() {
+      const list = getFilteredTasks();
+      const el = document.getElementById('task-list');
+      if (!list.length) {
+        el.innerHTML = `
+          <div class="text-center py-14 px-4 space-y-3">
+            <div class="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center mx-auto">
+              <i data-lucide="inbox" class="w-5 h-5"></i>
+            </div>
+            <div class="text-xs text-slate-400">Задач за цим фільтром немає</div>
+            <button onclick="createNewTask()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">+ Створити задачу</button>
+          </div>
+        `;
+        return;
+      }
+
+      el.innerHTML = list.map(t => {
+        const pct = getProgress(t);
+        const sel = t.id === state.selectedId;
+        const cardCls = state.dark
+          ? (sel ? 'bg-slate-800 border-indigo-500 ring-1 ring-indigo-500' : 'bg-slate-900 border-slate-800 hover:border-slate-700')
+          : (sel ? 'bg-white border-indigo-500 ring-1 ring-indigo-500 shadow-sm' : 'bg-white border-slate-200/90 hover:border-slate-300');
+        return `
+          <button onclick="selectTask('${t.id}')" class="w-full text-left rounded-2xl border p-3.5 transition-all ${cardCls} space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-500">
+                <span class="w-1.5 h-1.5 rounded-full ${priorityDot(t.priority)}"></span>
+                ${escapeHtml(t.project)}
+              </span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md border ${priorityBadge(t.priority)}">${escapeHtml(t.priority)}</span>
+            </div>
+            <div class="text-sm font-semibold leading-snug">${escapeHtml(t.title)}</div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] text-slate-400">
+                <span>${escapeHtml(t.status)} • ${(t.subtasks || []).filter(s => s.done).length}/${(t.subtasks || []).length}</span>
+                <span class="font-bold ${pct === 100 ? 'text-emerald-500' : ''}">${pct}%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full ${state.dark ? 'bg-slate-800' : 'bg-slate-100'} overflow-hidden">
+                <div class="h-full ${pct === 100 ? 'bg-emerald-500' : 'bg-indigo-600'} rounded-full transition-all" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] ${isOverdue(t) ? 'text-rose-500 font-semibold' : 'text-slate-400'}">
+              <div class="flex items-center gap-2.5">
+                ${(t.images && t.images.length) ? `<span class="flex items-center gap-1"><i data-lucide="image" class="w-3 h-3"></i> ${t.images.length}</span>` : ''}
+                ${(t.links && t.links.length) ? `<span class="flex items-center gap-1"><i data-lucide="link" class="w-3 h-3"></i> ${t.links.length}</span>` : ''}
+              </div>
+              <span>${t.due || 'Без дати'}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function buildInspectorMarkup(task) {
+      if (!task) {
+        return `
+          <div class="h-full flex flex-col items-center justify-center text-center py-24 space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+              <i data-lucide="layout-grid" class="w-7 h-7"></i>
+            </div>
+            <div class="space-y-1">
+              <div class="text-base font-bold">Робоча область готова</div>
+              <div class="text-xs text-slate-400">Обери задачу зі списку зліва або створи нову</div>
+            </div>
+            <button onclick="createNewTask()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">+ Створити задачу</button>
+          </div>
+        `;
+      }
+
+      const pct = getProgress(task);
+      const cardCls = state.dark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200';
+      const inputCls = state.dark ? 'bg-slate-800/80 border-slate-700 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900';
+      const subCls = state.dark ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200/80 bg-slate-50/70';
+
+      return `
+        <div class="space-y-4">
+          <!-- Header Bento Card -->
+          <div class="rounded-2xl border p-5 shadow-sm ${cardCls} space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <input id="edit-title" type="text" value="${escapeHtml(task.title)}" class="flex-1 text-xl font-bold bg-transparent border-b border-transparent focus:border-indigo-500 focus:outline-none pb-1" />
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="saveCurrentTaskEdits('${task.id}')" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm">Зберегти</button>
+                ${state.confirmDeleteId === task.id ? `
+                  <button onclick="confirmDeleteTask('${task.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-semibold">Видалити?</button>
+                  <button onclick="cancelDeleteTask()" class="px-2 py-1.5 rounded-xl border text-xs">Ні</button>
+                ` : `
+                  <button onclick="askDeleteTask('${task.id}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/10" title="Видалити задачу">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                `}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+              <div>
+                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Статус</label>
+                <select id="edit-status" class="w-full px-3 py-2 rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${inputCls}">
+                  ${['До виконання', 'В роботі', 'На перевірці', 'Готово', 'Архів'].map(s => `<option value="${s}" ${task.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Пріоритет</label>
+                <select id="edit-priority" class="w-full px-3 py-2 rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${inputCls}">
+                  ${['Високий', 'Середній', 'Низький'].map(p => `<option value="${p}" ${task.priority === p ? 'selected' : ''}>${p}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Проєкт</label>
+                <input id="edit-project" type="text" value="${escapeHtml(task.project)}" class="w-full px-3 py-2 rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${inputCls}" />
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Дедлайн</label>
+                <input id="edit-due" type="date" value="${escapeHtml(task.due)}" class="w-full px-3 py-2 rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${inputCls}" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2-Column Bento Body -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+            <!-- Left Bento Column: Description + Subtasks -->
+            <div class="xl:col-span-7 space-y-4">
+              <div class="rounded-2xl border p-5 shadow-sm ${cardCls} space-y-3">
+                <div class="text-[11px] uppercase font-bold tracking-wider text-slate-400">Опис задачі</div>
+                <textarea id="edit-desc" rows="3" placeholder="Додай деталі, критерії виконання, контекст..." class="w-full px-3 py-2.5 rounded-xl border text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 ${inputCls}">${escapeHtml(task.description)}</textarea>
+              </div>
+
+              <div class="rounded-2xl border p-5 shadow-sm ${cardCls} space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] uppercase font-bold tracking-wider text-slate-400">Підзадачі та прогрес</span>
+                  <span class="text-xs font-bold ${pct === 100 ? 'text-emerald-500' : 'text-indigo-500'}">${pct}%</span>
+                </div>
+                <div class="w-full h-2 rounded-full ${state.dark ? 'bg-slate-800' : 'bg-slate-100'} overflow-hidden">
+                  <div class="h-full ${pct === 100 ? 'bg-emerald-500' : 'bg-gradient-to-r from-indigo-600 to-sky-500'} rounded-full transition-all" style="width:${pct}%"></div>
+                </div>
+                <div class="space-y-1.5 pt-1">
+                  ${(task.subtasks || []).map(s => `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${subCls}">
+                      <label class="flex items-center gap-2.5 text-xs cursor-pointer flex-1">
+                        <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleSubtask('${task.id}', '${s.id}')" class="w-4 h-4 rounded accent-indigo-600" />
+                        <span class="${s.done ? 'line-through opacity-50' : ''}">${escapeHtml(s.text)}</span>
+                      </label>
+                      <button onclick="deleteSubtask('${task.id}', '${s.id}')" class="text-slate-400 hover:text-rose-500 p-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="flex gap-2 pt-1">
+                  <input id="new-subtask-text" type="text" placeholder="Нова підзадача..." class="flex-1 px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 ${inputCls}" onkeydown="if(event.key==='Enter') addSubtask('${task.id}')" />
+                  <button onclick="addSubtask('${task.id}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Додати</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Bento Column: Links + Images + Activity Logs -->
+            <div class="xl:col-span-5 space-y-4">
+              <!-- Links -->
+              <div class="rounded-2xl border p-5 shadow-sm ${cardCls} space-y-3">
+                <div class="text-[11px] uppercase font-bold tracking-wider text-slate-400">Посилання</div>
+                <div class="flex flex-wrap gap-2">
+                  ${(task.links || []).map((l, idx) => `
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium bg-indigo-500/10 text-indigo-500">
+                      <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="hover:underline flex items-center gap-1"><i data-lucide="external-link" class="w-3 h-3"></i> ${escapeHtml(l.label || l.url)}</a>
+                      <button onclick="removeLink('${task.id}', ${idx})" class="hover:text-rose-500 ml-1"><i data-lucide="x" class="w-3 h-3"></i></button>
+                    </div>
+                  `).join('') || '<span class="text-xs text-slate-400 italic">Посилань немає</span>'}
+                </div>
+                <div class="space-y-2 pt-1">
+                  <input id="new-link-label" type="text" placeholder="Назва (напр. Figma / Документ)" class="w-full px-3 py-1.5 rounded-xl border text-xs ${inputCls}" />
+                  <div class="flex gap-2">
+                    <input id="new-link-url" type="url" placeholder="https://..." class="flex-1 px-3 py-1.5 rounded-xl border text-xs ${inputCls}" />
+                    <button onclick="addLink('${task.id}')" class="px-3 py-1.5 rounded-xl border border-indigo-500 text-indigo-500 text-xs font-semibold hover:bg-indigo-500/10">+ Лінк</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Images -->
+              <div class="rounded-2xl border p-5 shadow-sm ${cardCls} space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] uppercase font-bold tracking-wider text-slate-400">Зображення (Ctrl+V)</span>
+                  <label class="cursor-pointer px-2.5 py-1 rounded-xl border text-xs font-semibold text-indigo-500 border-indigo-500/40 hover:bg-indigo-500/10 inline-flex items-center gap-1">
+                    <i data-lucide="upload" class="w-3 h-3"></i> Файл
+                    <input type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event, '${task.id}')" />
+                  </label>
+                </div>
+                ${(task.images && task.images.length) ? `
+                  <div class="grid grid-cols-2 gap-2">
+                    ${task.images.map((img, idx) => `
+                      <div class="relative group rounded-xl overflow-hidden border ${state.dark ? 'border-slate-700' : 'border-slate-200'}">
+                        <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.name)}" class="w-full h-24 object-cover" />
+                        <button onclick="removeImage('${task.id}', ${idx})" class="absolute top-1 right-1 p-1 rounded-full bg-slate-900/75 text-white"><i data-lucide="x" class="w-3 h-3"></i></button>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : `<div class="text-xs text-slate-400 italic">Встав скріншот через Ctrl+V або обери файл</div>`}
+              </div>
+
+              <!-- Logs -->
+              <div class="rounded-2xl border p-5 shadow-sm ${cardCls} space-y-3">
+                <div class="text-[11px] uppercase font-bold tracking-wider text-slate-400">Історія та нотатки</div>
+                <div class="space-y-1.5 max-h-40 overflow-y-auto">
+                  ${(task.logs || []).map(l => `
+                    <div class="text-xs p-2.5 rounded-xl border ${subCls}">
+                      <div class="flex justify-between text-[10px] text-slate-400 mb-0.5"><span class="font-semibold text-indigo-500">${escapeHtml(l.author)}</span><span>${escapeHtml(l.timestamp)}</span></div>
+                      <div>${escapeHtml(l.note)}</div>
+                    </div>
+                  `).join('') || '<div class="text-xs text-slate-400 italic">Записів поки немає</div>'}
+                </div>
+                <div class="flex gap-2">
+                  <input id="new-log-note" type="text" placeholder="Додати нотатку..." class="flex-1 px-3 py-1.5 rounded-xl border text-xs ${inputCls}" onkeydown="if(event.key==='Enter') addLogEntry('${task.id}')" />
+                  <button onclick="addLogEntry('${task.id}')" class="px-3 py-1.5 rounded-xl border text-xs font-semibold hover:bg-slate-500/10">Записати</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const body = document.getElementById('app-body');
+      const sidebar = document.getElementById('sidebar');
+      const middleCol = document.getElementById('middle-col');
+      const middleHeader = document.getElementById('middle-header');
+      const sbKpi = document.getElementById('sidebar-kpi-box');
+      const sbFooter = document.getElementById('sidebar-footer');
+
+      if (state.dark) {
+        body.className = 'bg-slate-950 text-slate-100 h-screen overflow-hidden flex flex-col transition-colors duration-200';
+        sidebar.className = 'w-64 shrink-0 border-r border-slate-800 bg-slate-900 flex flex-col justify-between p-4 hidden md:flex';
+        middleCol.className = 'w-full md:w-[360px] lg:w-[400px] shrink-0 border-r border-slate-800 bg-slate-950 flex flex-col overflow-hidden';
+        middleHeader.className = 'p-3.5 border-b border-slate-800 space-y-2.5 bg-slate-900/70 backdrop-blur';
+        sbKpi.className = 'rounded-xl p-3 bg-slate-800/60 border border-slate-800 space-y-2';
+        sbFooter.className = 'pt-4 border-t border-slate-800 space-y-3';
+      } else {
+        body.className = 'bg-slate-100/70 text-slate-900 h-screen overflow-hidden flex flex-col transition-colors duration-200';
+        sidebar.className = 'w-64 shrink-0 border-r border-slate-200 bg-white flex flex-col justify-between p-4 hidden md:flex';
+        middleCol.className = 'w-full md:w-[360px] lg:w-[400px] shrink-0 border-r border-slate-200 bg-slate-50/70 flex flex-col overflow-hidden';
+        middleHeader.className = 'p-3.5 border-b border-slate-200 space-y-2.5 bg-white/80 backdrop-blur';
+        sbKpi.className = 'rounded-xl p-3 bg-slate-50 border border-slate-200/80 space-y-2';
+        sbFooter.className = 'pt-4 border-t border-slate-200 space-y-3';
+      }
+
+      const syncBadge = document.getElementById('sync-badge');
+      if (state.config.apiUrl && state.config.token) {
+        syncBadge.className = 'text-[11px] text-emerald-500 font-medium flex items-center gap-1';
+        syncBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Підключено';
+      } else {
+        syncBadge.className = 'text-[11px] text-amber-600 font-medium flex items-center gap-1';
+        syncBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Локальний режим';
+      }
+
+      renderSidebar();
+      renderList();
+      const selected = state.tasks.find(t => t.id === state.selectedId);
+      document.getElementById('right-panel').innerHTML = buildInspectorMarkup(selected);
+      lucide.createIcons();
+    }
+
+    function setView(filter, proj) { state.filter = filter; state.projectFilter = proj; render(); }
+    function setProjectFilter(p) { state.projectFilter = p; render(); }
+    function selectTask(id) {
+      state.selectedId = id;
+      state.confirmDeleteId = null;
+      saveLocal();
+      render();
+      if (window.innerWidth < 768) {
+        const t = state.tasks.find(x => x.id === id);
+        if (t) {
+          const modal = document.getElementById('mobile-modal');
+          const card = document.getElementById('mobile-modal-card');
+          card.innerHTML = `<div class="flex justify-end"><button onclick="closeMobileModal()" class="p-1.5 rounded-lg border"><i data-lucide="x" class="w-4 h-4"></i></button></div>` + buildInspectorMarkup(t);
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          lucide.createIcons();
+        }
+      }
+    }
+    function closeMobileModal() {
+      document.getElementById('mobile-modal').classList.add('hidden');
+      document.getElementById('mobile-modal').classList.remove('flex');
+    }
+
+    function askDeleteTask(id) { state.confirmDeleteId = id; render(); }
+    function cancelDeleteTask() { state.confirmDeleteId = null; render(); }
+
+    async function confirmDeleteTask(id) {
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      state.selectedId = state.tasks.length ? state.tasks[0].id : null;
+      state.confirmDeleteId = null;
+      closeMobileModal();
+      saveLocal();
+      render();
+      try { await apiCall('deleteTask', { taskId: id }); showToast('Задачу видалено'); } catch (e) {}
+    }
+
+    async function createNewTask() {
+      const id = 't_' + Date.now();
+      const task = { id, title: 'Нова робоча задача', project: 'Робота', status: 'До виконання', priority: 'Середній', due: todayStr(), description: '', links: [], images: [], subtasks: [], logs: [] };
+      state.tasks.unshift(task);
+      state.selectedId = id;
+      state.filter = 'active';
+      state.projectFilter = 'all';
+      saveLocal();
+      render();
+      try { await apiCall('saveTask', { task }); showToast('Створено'); } catch (e) {}
+    }
+
+    async function saveCurrentTaskEdits(id) {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      task.title = document.getElementById('edit-title').value.trim() || 'Без назви';
+      task.status = document.getElementById('edit-status').value;
+      task.priority = document.getElementById('edit-priority').value;
+      task.project = document.getElementById('edit-project').value.trim() || 'Загальне';
+      task.due = document.getElementById('edit-due').value;
+      task.description = document.getElementById('edit-desc').value;
+      saveLocal();
+      render();
+      try { await apiCall('saveTask', { task }); showToast('Збережено в Google Таблиці'); } catch (e) { showToast('Збережено локально'); }
+    }
+
+    async function toggleSubtask(taskId, subId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const sub = task.subtasks.find(s => s.id === subId);
+      if (!sub) return;
+      sub.done = !sub.done;
+      if (state.config.autoComplete && task.subtasks.length && task.subtasks.every(s => s.done)) task.status = 'Готово';
+      saveLocal();
+      render();
+      try { await apiCall('toggleSubtask', { subtaskId: subId, done: sub.done, autoComplete: state.config.autoComplete }); } catch (e) {}
+    }
+
+    async function addSubtask(taskId) {
+      const inp = document.getElementById('new-subtask-text');
+      const text = inp.value.trim();
+      if (!text) return;
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const sub = { id: 's_' + Date.now(), task_id: taskId, text, done: false };
+      task.subtasks.push(sub);
+      saveLocal();
+      render();
+      try { await apiCall('saveSubtask', { subtask: sub }); } catch (e) {}
+    }
+
+    async function deleteSubtask(taskId, subId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.subtasks = task.subtasks.filter(s => s.id !== subId);
+      saveLocal();
+      render();
+      try { await apiCall('deleteSubtask', { subtaskId: subId }); } catch (e) {}
+    }
+
+    async function addLink(taskId) {
+      const label = document.getElementById('new-link-label').value.trim();
+      const url = document.getElementById('new-link-url').value.trim();
+      if (!url) return;
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.links.push({ label: label || url, url });
+      saveLocal();
+      render();
+      try { await apiCall('saveTask', { task }); } catch (e) {}
+    }
+
+    async function removeLink(taskId, idx) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.links.splice(idx, 1);
+      saveLocal();
+      render();
+      try { await apiCall('saveTask', { task }); } catch (e) {}
+    }
+
+    async function processImageFile(file, taskId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task || !file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        const b64 = ev.target.result;
+        if (state.config.apiUrl && state.config.token) {
+          showToast('Завантаження на Google Диск...');
+          try {
+            const res = await apiCall('uploadImage', { fileName: file.name || 'img.png', mimeType: file.type || 'image/png', base64Data: b64 });
+            if (res && res.image) {
+              task.images.push(res.image);
+              await apiCall('saveTask', { task });
+              saveLocal();
+              render();
+              showToast('Фото збережено на Google Диск');
+              return;
+            }
+          } catch (e) {}
+        }
+        task.images.push({ name: file.name || 'img.png', url: b64 });
+        saveLocal();
+        render();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleImageUpload(e, taskId) { if (e.target.files[0]) processImageFile(e.target.files[0], taskId); }
+    async function removeImage(taskId, idx) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.images.splice(idx, 1);
+      saveLocal();
+      render();
+      try { await apiCall('saveTask', { task }); } catch (e) {}
+    }
+
+    async function addLogEntry(taskId) {
+      const inp = document.getElementById('new-log-note');
+      const note = inp.value.trim();
+      if (!note) return;
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const log = { id: 'l_' + Date.now(), task_id: taskId, timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '), author: 'Я', note };
+      task.logs.push(log);
+      saveLocal();
+      render();
+      try { await apiCall('addLog', { log }); } catch (e) {}
+    }
+
+    document.addEventListener('paste', (e) => {
+      const items = (e.clipboardData || {}).items || [];
+      for (const item of items) {
+        if (item.type.startsWith('image/') && state.selectedId) {
+          processImageFile(item.getAsFile(), state.selectedId);
+          break;
+        }
+      }
+    });
+
+    function openSettingsModal() {
+      document.getElementById('cfg-url').value = state.config.apiUrl || '';
+      document.getElementById('cfg-token').value = state.config.token || '';
+      document.getElementById('cfg-autocomplete').checked = state.config.autoComplete;
+      const card = document.getElementById('settings-card');
+      card.className = state.dark
+        ? 'bg-slate-900 text-slate-100 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl border border-slate-700'
+        : 'bg-white text-slate-900 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl border border-slate-200';
+      document.getElementById('settings-modal').classList.remove('hidden');
+      document.getElementById('settings-modal').classList.add('flex');
+    }
+
+    document.getElementById('search-input').addEventListener('input', (e) => { state.search = e.target.value; renderList(); lucide.createIcons(); });
+    document.getElementById('sort-select').addEventListener('change', (e) => { state.sortBy = e.target.value; renderList(); lucide.createIcons(); });
+    document.getElementById('btn-new-task').addEventListener('click', createNewTask);
+    document.getElementById('btn-sync').addEventListener('click', syncFromServer);
+    document.getElementById('btn-sync-mob').addEventListener('click', syncFromServer);
+    document.getElementById('btn-theme').addEventListener('click', () => { state.dark = !state.dark; saveLocal(); render(); });
+    document.getElementById('btn-settings').addEventListener('click', openSettingsModal);
+    document.getElementById('btn-settings-mob').addEventListener('click', openSettingsModal);
+    document.getElementById('close-settings').addEventListener('click', () => {
+      document.getElementById('settings-modal').classList.add('hidden');
+      document.getElementById('settings-modal').classList.remove('flex');
+    });
+    document.getElementById('save-settings').addEventListener('click', () => {
+      state.config.apiUrl = document.getElementById('cfg-url').value.trim();
+      state.config.token = document.getElementById('cfg-token').value.trim();
+      state.config.autoComplete = document.getElementById('cfg-autocomplete').checked;
+      saveLocal();
+      document.getElementById('settings-modal').classList.add('hidden');
+      document.getElementById('settings-modal').classList.remove('flex');
+      render();
+      syncFromServer();
+    });
+
+    loadLocal();
+    if (state.config.apiUrl && state.config.token) syncFromServer();
+    render();
+  </script>
+</body>
+</html>
